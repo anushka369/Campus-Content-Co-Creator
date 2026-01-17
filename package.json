@@ -1,0 +1,31 @@
+{
+  "name": "campus-content-co-creator",
+  "version": "1.0.0",
+  "description": "AI-powered content creation platform for college clubs",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "services/*"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev:frontend\" \"npm run dev:backend\"",
+    "dev:frontend": "cd services/frontend && npm run dev",
+    "dev:backend": "cd services/backend && npm run dev",
+    "build": "npm run build:frontend && npm run build:backend",
+    "build:frontend": "cd services/frontend && npm run build",
+    "build:backend": "cd services/backend && npm run build",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:build": "docker-compose build",
+    "test": "npm run test:frontend && npm run test:backend",
+    "test:frontend": "cd services/frontend && npm test",
+    "test:backend": "cd services/backend && npm test"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "npm": ">=9.0.0"
+  }
+}

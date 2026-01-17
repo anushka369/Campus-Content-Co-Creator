@@ -1,0 +1,121 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: campus-content-postgres
+    environment:
+      POSTGRES_DB: campus_content
+      POSTGRES_USER: campus_user
+      POSTGRES_PASSWORD: campus_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d
+    networks:
+      - campus-network
+
+  # MinIO S3-compatible storage
+  minio:
+    image: minio/minio:latest
+    container_name: campus-content-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin123
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - campus-network
+
+  # Redis for caching and sessions
+  redis:
+    image: redis:7-alpine
+    container_name: campus-content-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - campus-network
+
+  # Backend API Service
+  backend:
+    build:
+      context: ./services/backend
+      dockerfile: Dockerfile
+    container_name: campus-content-backend
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://campus_user:campus_password@postgres:5432/campus_content
+      REDIS_URL: redis://redis:6379
+      MINIO_ENDPOINT: minio
+      MINIO_PORT: 9000
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin123
+      JWT_SECRET: your-jwt-secret-key
+      GOOGLE_CLIENT_ID: your-google-client-id
+      GOOGLE_CLIENT_SECRET: your-google-client-secret
+      MICROSOFT_CLIENT_ID: your-microsoft-client-id
+      MICROSOFT_CLIENT_SECRET: your-microsoft-client-secret
+    ports:
+      - "3001:3001"
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    volumes:
+      - ./services/backend:/app
+      - /app/node_modules
+    networks:
+      - campus-network
+
+  # Frontend Next.js Service
+  frontend:
+    build:
+      context: ./services/frontend
+      dockerfile: Dockerfile
+    container_name: campus-content-frontend
+    environment:
+      NODE_ENV: development
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    volumes:
+      - ./services/frontend:/app
+      - /app/node_modules
+      - /app/.next
+    networks:
+      - campus-network
+
+  # FAISS Vector Database Service
+  vector-db:
+    build:
+      context: ./services/vector-db
+      dockerfile: Dockerfile
+    container_name: campus-content-vector-db
+    environment:
+      FAISS_INDEX_PATH: /data/faiss_index
+    ports:
+      - "8000:8000"
+    volumes:
+      - faiss_data:/data
+    networks:
+      - campus-network
+
+volumes:
+  postgres_data:
+  minio_data:
+  redis_data:
+  faiss_data:
+
+networks:
+  campus-network:
+    driver: bridge
